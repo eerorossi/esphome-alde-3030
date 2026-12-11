@@ -45,12 +45,13 @@ class Alde3030Select : public select::Select, public Component {
 
   void sync_() {
     if (type_ == ALDE3030_SELECT_ELECTRIC_POWER) {
-      uint8_t kw = parent_->get_electric_kw();
+      uint8_t kw = parent_->get_electric_setting();
       if (kw < 4) publish_state(ELECTRIC_OPTIONS[kw]);
     } else if (type_ == ALDE3030_SELECT_GAS_PRIORITY) {
-      publish_state(PRIORITY_OPTIONS[parent_->get_gas_priority() ? 1 : 0]);
+      publish_state(PRIORITY_OPTIONS[parent_->get_gas_prio_setting() ? 1 : 0]);
     } else {
-      uint8_t m = parent_->get_water_mode();
+      uint8_t m = parent_->get_water_setting();
+      if (m == 3) m = 1;  // show as On, raw value is preserved by the component
       if (m < 3) publish_state(WATER_OPTIONS[m]);
     }
   }

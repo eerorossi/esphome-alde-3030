@@ -1,6 +1,6 @@
 #pragma once
 
-// Alde CI-bus (LIN 19200, ESP = master) – SAFE version for Alde Compact 3020.
+// Alde CI-bus (LIN 19200, ESP = master) – SAFE version for Alde Compact 3030 Plus.
 // Based on holdestmade/esphome-alde-3020 (alde3030) and daviddootson/alde_3030_plus.
 // Safety changes:
 //  * Control frames are ONLY sent when something is changed from Home Assistant.
@@ -10,6 +10,7 @@
 
 #include "esphome/core/component.h"
 #include "esphome/core/log.h"
+#include "esphome/core/preferences.h"
 #include "esphome/components/uart/uart.h"
 #include <vector>
 #include <functional>
@@ -23,8 +24,17 @@ static const uint8_t LIN_ID_CONTROL = 0x1A;
 static const uint8_t LIN_ID_INFO    = 0x1B;
 static const uint8_t LIN_ID_DIAG    = 0x3C;
 
-// Read-by-identifier "hello": NAD 0x10, supplier 0x41DE (Alde), function 0x0001 (Compact 3020)
-static const uint8_t DIAG_PAYLOAD[8] = {0x10, 0x06, 0xB2, 0x00, 0xDE, 0x41, 0x01, 0x00};
+// Read-by-identifier "hello": NAD 0x10, supplier 0x41DE (Alde), function 0x0003 (Compact 3030 Plus)
+static const uint8_t DIAG_PAYLOAD[8] = {0x10, 0x06, 0xB2, 0x00, 0xDE, 0x41, 0x03, 0x00};
+
+// Settings to restore when the panel is switched on again (kept in flash)
+struct SavedSettings {
+  float zone1;
+  bool gas;
+  uint8_t elec_kw;
+  uint8_t water_mode;
+  bool gas_prio;
+};
 
 class Alde3030Component : public Component, public uart::UARTDevice {
  public:
@@ -55,6 +65,13 @@ class Alde3030Component : public Component, public uart::UARTDevice {
   uint8_t get_water_mode()     const { return water_mode_; }
   bool    get_ac_available()   const { return ac_available_; }
   bool    get_pump_running()   const { return pump_running_; }
+  // Settings for the controls: while the panel is off its report does not show
+  // them, so return the saved values (applied at the next power-on).
+  float   get_zone1_setting()      const { return use_saved_() ? on_zone1_ : zone1_setpoint_; }
+  bool    get_gas_setting()        const { return use_saved_() ? on_gas_ : gas_active_; }
+  uint8_t get_electric_setting()   const { return use_saved_() ? on_elec_kw_ : electric_kw_; }
+  uint8_t get_water_setting()      const { return use_saved_() ? on_water_mode_ : water_mode_; }
+  bool    get_gas_prio_setting()   const { return use_saved_() ? on_gas_prio_ : gas_prio_; }
   uint8_t get_raw_byte(uint8_t i) const { return i < 8 ? last_info_[i] : 0; }
 
   void add_on_state_callback(std::function<void()> cb) {
@@ -71,6 +88,9 @@ class Alde3030Component : public Component, public uart::UARTDevice {
   void    request_info_frame_();
   void    parse_info_frame_(const uint8_t *data);
   bool    begin_change_();   // prepares desired_* from last report
+  void    finish_setting_change_(bool was_pending);
+  void    remember_settings_(float zone1, bool gas, uint8_t kw, uint8_t water, bool prio);
+  bool    use_saved_() const { return !panel_on_ && have_on_state_; }
 
   float   decode_temp_(uint8_t raw);
   uint8_t encode_setpoint_(float temp_c);
@@ -82,7 +102,8 @@ class Alde3030Component : public Component, public uart::UARTDevice {
   bool     desired_panel_{true};
   uint8_t  desired_water_mode_{0};
   bool     desired_gas_prio_{false};
-  // Settings last seen while the panel was on
+  // Settings last seen while the panel was on, or changed while it was off
+  ESPPreferenceObject settings_pref_;
   bool     have_on_state_{false};
   float    on_zone1_{20.0f};
   bool     on_gas_{false};

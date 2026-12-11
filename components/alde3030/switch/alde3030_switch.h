@@ -29,7 +29,7 @@ class Alde3030Switch : public switch_::Switch, public Component {
   void sync_() {
     bool s = false;
     switch (type_) {
-      case ALDE3030_SWITCH_GAS_ENABLE: s = parent_->get_gas_active(); break;
+      case ALDE3030_SWITCH_GAS_ENABLE: s = parent_->get_gas_setting(); break;
       case ALDE3030_SWITCH_PANEL_ON:   s = parent_->get_panel_on();   break;
     }
     publish_state(s);

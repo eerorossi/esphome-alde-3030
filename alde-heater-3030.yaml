@@ -42,7 +42,7 @@ logger:
 
 # ── External Component ─────────────────────────────────────────────────────
 external_components:
-  - source: github://holdestmade/esphome-alde-3020
+  - source: github://eerorossi/esphome-alde-3030
     components: [ alde3030 ]
 
 # ── UART for LIN bus ───────────────────────────────────────────────────────
@@ -114,6 +114,11 @@ select:
       id: alde_water_mode
       # Options: Off, On, Boost
 
+    gas_priority:
+      name: "Alde Energy Priority"
+      id: alde_gas_priority
+      # Options: El, Gas
+
 # ── Status Binary Sensors (read-only, published via template) ─────────────
 binary_sensor:
   - platform: template
@@ -126,11 +131,6 @@ binary_sensor:
     device_class: problem
     lambda: |-
       return id(alde).get_error_present();
-
-  - platform: template
-    name: "Alde Gas Valve Open"
-    lambda: |-
-      return id(alde).get_gas_valve_open();
 
   - platform: template
     name: "Alde AC Power Available"

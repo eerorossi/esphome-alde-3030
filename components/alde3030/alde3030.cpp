@@ -100,9 +100,35 @@ bool Alde3030Component::begin_change_() {
     pending_since_ms_   = millis();
   }
   pending_ = true;
+  force_publish_ = true;
   attempts_ = 0;
   pending_since_ms_ = millis();
   return true;
+}
+
+// ── Save the settings to use at the next power-on ────────────────────────
+void Alde3030Component::remember_settings_(float zone1, bool gas, uint8_t kw, uint8_t water, bool prio) {
+  if (have_on_state_ && zone1 == on_zone1_ && gas == on_gas_ && kw == on_elec_kw_ &&
+      water == on_water_mode_ && prio == on_gas_prio_)
+    return;  // unchanged - avoid flash writes
+  on_zone1_ = zone1;
+  on_gas_ = gas;
+  on_elec_kw_ = kw;
+  on_water_mode_ = water;
+  on_gas_prio_ = prio;
+  have_on_state_ = true;
+  SavedSettings s{zone1, gas, kw, water, prio};
+  settings_pref_.save(&s);
+}
+
+// A setting changed while the panel is (going) off must survive until power-on
+void Alde3030Component::finish_setting_change_(bool was_pending) {
+  if (desired_panel_) return;
+  remember_settings_(desired_zone1_, desired_gas_, desired_elec_kw_, desired_water_mode_, desired_gas_prio_);
+  if (!panel_on_ && !was_pending) {
+    pending_ = false;  // nothing to send now
+    ESP_LOGI(TAG, "Panel is off - setting saved, applied when switched on from HA");
+  }
 }
 
 // ── Control frame (only called when a change is pending) ──────────────────
@@ -173,7 +199,7 @@ void Alde3030Component::parse_info_frame_(const uint8_t *d) {
   panel_busy_    = (d[5] >> 1) & 1;
   error_present_ = (d[5] >> 2) & 1;
   uint8_t wm     = (d[5] >> 3) & 0x03;
-  water_mode_    = (wm == 3) ? 1 : wm;
+  water_mode_    = wm;  // keep 3 as is, so that it is written back unchanged
   ac_available_  = (d[5] >> 5) & 1;
   pump_running_  = (d[5] >> 7) & 1;
 
@@ -184,13 +210,8 @@ void Alde3030Component::parse_info_frame_(const uint8_t *d) {
   last_info_ms_ = millis();
 
   // Remember the real settings while the panel is on and nothing is pending
-  if (panel_on_ && !pending_) {
-    on_zone1_ = zone1_setpoint_;
-    on_gas_ = gas_active_;
-    on_elec_kw_ = electric_kw_;
-    on_water_mode_ = water_mode_;
-    on_gas_prio_ = gas_prio_;
-    have_on_state_ = true;
+  if (panel_on_ && !pending_ && !std::isnan(zone1_setpoint_)) {
+    remember_settings_(zone1_setpoint_, gas_active_, electric_kw_, water_mode_, gas_prio_);
   }
 
   // A command is repeated until the panel reports the new values
@@ -226,14 +247,24 @@ void Alde3030Component::parse_info_frame_(const uint8_t *d) {
 }
 
 void Alde3030Component::setup() {
-  ESP_LOGCONFIG(TAG, "Alde CI-bus (3020, safe mode) starting...");
+  ESP_LOGCONFIG(TAG, "Alde CI-bus (3030 Plus, safe mode) starting...");
+  settings_pref_ = global_preferences->make_preference<SavedSettings>(fnv1_hash("alde3030_settings"));
+  SavedSettings s{};
+  if (settings_pref_.load(&s)) {
+    on_zone1_ = s.zone1;
+    on_gas_ = s.gas;
+    on_elec_kw_ = s.elec_kw;
+    on_water_mode_ = s.water_mode;
+    on_gas_prio_ = s.gas_prio;
+    have_on_state_ = true;
+  }
   delay(100);
   send_diag_frame_();
   delay(50);
 }
 
 void Alde3030Component::dump_config() {
-  ESP_LOGCONFIG(TAG, "Alde CI-bus (3020, safe mode):");
+  ESP_LOGCONFIG(TAG, "Alde CI-bus (3030 Plus, safe mode):");
   ESP_LOGCONFIG(TAG, "  Poll interval: %u ms, control only on change", SEND_INTERVAL_MS);
 }
 
@@ -319,22 +350,40 @@ void Alde3030Component::loop() {
 
 // ── Setters ───────────────────────────────────────────────────────────────
 void Alde3030Component::set_zone1_target(float t) {
-  if (begin_change_()) desired_zone1_ = t;
+  bool was_pending = pending_;
+  if (!begin_change_()) return;
+  desired_zone1_ = t;
+  finish_setting_change_(was_pending);
 }
 void Alde3030Component::set_gas_enabled(bool on) {
-  if (begin_change_()) desired_gas_ = on;
+  bool was_pending = pending_;
+  if (!begin_change_()) return;
+  desired_gas_ = on;
+  finish_setting_change_(was_pending);
 }
 void Alde3030Component::set_electric_power(uint8_t kw) {
-  if (begin_change_()) desired_elec_kw_ = kw;
+  bool was_pending = pending_;
+  if (!begin_change_()) return;
+  desired_elec_kw_ = kw;
+  finish_setting_change_(was_pending);
 }
 void Alde3030Component::set_panel_on(bool on) {
-  if (begin_change_()) desired_panel_ = on;
+  if (!begin_change_()) return;
+  desired_panel_ = on;
+  // Switching off: keep the current (or still pending) settings for power-on
+  if (!on) remember_settings_(desired_zone1_, desired_gas_, desired_elec_kw_, desired_water_mode_, desired_gas_prio_);
 }
 void Alde3030Component::set_water_mode(uint8_t m) {
-  if (begin_change_()) desired_water_mode_ = m;
+  bool was_pending = pending_;
+  if (!begin_change_()) return;
+  desired_water_mode_ = m;
+  finish_setting_change_(was_pending);
 }
 void Alde3030Component::set_gas_priority(bool gas) {
-  if (begin_change_()) desired_gas_prio_ = gas;
+  bool was_pending = pending_;
+  if (!begin_change_()) return;
+  desired_gas_prio_ = gas;
+  finish_setting_change_(was_pending);
 }
 
 }  // namespace alde3030

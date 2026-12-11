@@ -42,7 +42,7 @@ class Alde3030Climate : public climate::Climate, public Component {
  protected:
   void on_heater_update_() {
     this->current_temperature = parent_->get_zone1_actual();
-    this->target_temperature  = parent_->get_zone1_setpoint();
+    this->target_temperature  = parent_->get_zone1_setting();
     this->mode = parent_->get_panel_on()
                      ? climate::CLIMATE_MODE_HEAT
                      : climate::CLIMATE_MODE_OFF;
