@@ -28,7 +28,10 @@ class Alde3030Sensor : public Component {
     if (zone1_target_)
       zone1_target_->publish_state(parent_->get_zone1_setpoint());
     if (elec_power_)
-      elec_power_->publish_state((float)parent_->get_electric_kw());
+      // The panel reports only the electric power LIMIT (bits 6-7 of byte 4), not the
+      // real draw. Show 0 when the panel is off or no 230 V is connected.
+      elec_power_->publish_state(
+          (parent_->get_panel_on() && parent_->get_ac_available()) ? (float) parent_->get_electric_kw() : 0.0f);
   }
 
   Alde3030Component *parent_{nullptr};

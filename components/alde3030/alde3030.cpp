@@ -265,7 +265,7 @@ void Alde3030Component::setup() {
 
 void Alde3030Component::dump_config() {
   ESP_LOGCONFIG(TAG, "Alde CI-bus (3030 Plus, safe mode):");
-  ESP_LOGCONFIG(TAG, "  Poll interval: %u ms, control only on change", SEND_INTERVAL_MS);
+  ESP_LOGCONFIG(TAG, "  Poll interval: %u ms, control only on change", (unsigned) SEND_INTERVAL_MS);
 }
 
 void Alde3030Component::loop() {
@@ -309,7 +309,7 @@ void Alde3030Component::loop() {
         for (uint8_t i = 0; i < rx_pos_ && p + 4 < sizeof(hex); i++)
           p += snprintf(&hex[p], sizeof(hex) - p, "%02X ", rx_buf_[i]);
         hex[p] = '\0';
-        ESP_LOGW(TAG, "No valid info frame (%u bytes) [%s] (timeouts: %u)", rx_pos_, hex, timeouts_);
+        ESP_LOGW(TAG, "No valid info frame (%u bytes) [%s] (timeouts: %u)", (unsigned) rx_pos_, hex, (unsigned) timeouts_);
       }
       rx_active_ = false;
       rx_pos_ = 0;

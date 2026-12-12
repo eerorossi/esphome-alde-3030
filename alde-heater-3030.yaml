@@ -83,7 +83,7 @@ sensor:
       name: "Alde Zone 1 Target"
 
     electric_power_kw:
-      name: "Alde Electric Power"
+      name: "Alde Electric Power Limit"
       unit_of_measurement: "kW"
 
 # ── Switches ──────────────────────────────────────────────────────────────
