@@ -306,7 +306,7 @@ void Alde3030Component::loop() {
       if (timeouts_ <= 5 || timeouts_ % 20 == 0) {
         char hex[RX_BUF_SIZE * 3 + 1];
         uint16_t p = 0;
-        for (uint8_t i = 0; i < rx_pos_ && p + 4 < sizeof(hex); i++)
+        for (uint8_t i = 0; i < rx_pos_ && (size_t) p + 4 < sizeof(hex); i++)
           p += snprintf(&hex[p], sizeof(hex) - p, "%02X ", rx_buf_[i]);
         hex[p] = '\0';
         ESP_LOGW(TAG, "No valid info frame (%u bytes) [%s] (timeouts: %u)", (unsigned) rx_pos_, hex, (unsigned) timeouts_);
