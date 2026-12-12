@@ -131,9 +131,3 @@ binary_sensor:
     device_class: problem
     lambda: |-
       return id(alde).get_error_present();
-
-  - platform: template
-    name: "Alde AC Power Available"
-    device_class: power
-    lambda: |-
-      return id(alde).get_ac_available();
